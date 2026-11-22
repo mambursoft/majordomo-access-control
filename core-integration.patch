@@ -1,0 +1,177 @@
+diff --git a/lib/common.class.php b/lib/common.class.php
+index 39010f58..c84cba98 100644
+--- a/lib/common.class.php
++++ b/lib/common.class.php
+@@ -922,6 +922,101 @@ function checkAccessCopy($object_type, $src_id, $dst_id)
+     }
+ }
+ 
++if (!defined('CORE_ACCESS_VIEW')) {
++    define('CORE_ACCESS_VIEW', 0);
++}
++if (!defined('CORE_ACCESS_EDIT')) {
++    define('CORE_ACCESS_EDIT', 1);
++}
++if (!defined('CORE_ACCESS_ADMIN')) {
++    define('CORE_ACCESS_ADMIN', 2);
++}
++
++/**
++ * Returns the current admin user record (cached) or false.
++ * Admin user #1 and installations without a database are always allowed.
++ *
++ * @return array|false
++ */
++function core_current_user()
++{
++    global $session, $core_access_user_cache;
++
++    if (defined('NO_DATABASE_CONNECTION')) {
++        return array('ID' => 1, 'LOGIN' => 'admin', 'ACCESS' => '', 'PRIVATE' => CORE_ACCESS_ADMIN);
++    }
++
++    if (isset($core_access_user_cache)) {
++        return $core_access_user_cache;
++    }
++
++    if (!isset($session) || !is_object($session) || empty($session->data['AUTHORIZED'])) {
++        $core_access_user_cache = false;
++        return false;
++    }
++
++    if (!empty($session->data['USER_ID']) && (int)$session->data['USER_ID'] === 1) {
++        $core_access_user_cache = array('ID' => 1, 'LOGIN' => 'admin', 'ACCESS' => '', 'PRIVATE' => CORE_ACCESS_ADMIN);
++        return $core_access_user_cache;
++    }
++
++    $login = isset($session->data['USER_NAME']) ? $session->data['USER_NAME'] : '';
++    if ($login === '') {
++        $core_access_user_cache = false;
++        return false;
++    }
++
++    $user = SQLSelectOne("SELECT ID, LOGIN, ACCESS, PRIVATE FROM admin_users WHERE LOGIN='" . DBSafe($login) . "'");
++    $core_access_user_cache = !empty($user['ID']) ? $user : false;
++    return $core_access_user_cache;
++}
++
++/**
++ * Core-level permission check for a module/action.
++ * ACCESS is a comma-separated list of module names saved in admin_users.
++ *
++ * @param string $permission Module or action name
++ * @param int $minLevel Minimum user level (PRIVATE)
++ * @return bool
++ */
++function core_can($permission, $minLevel = CORE_ACCESS_VIEW)
++{
++    if ($permission === '' || $permission === null) {
++        return true;
++    }
++
++    $user = core_current_user();
++    if (!$user) {
++        return false;
++    }
++    if ((int)$user['ID'] === 1) {
++        return true;
++    }
++    if (!empty($minLevel) && (int)$user['PRIVATE'] < (int)$minLevel) {
++        return false;
++    }
++
++    $access = isset($user['ACCESS']) ? ',' . trim($user['ACCESS'], ',') . ',' : ',,';
++    return strpos($access, ',' . trim($permission) . ',') !== false;
++}
++
++/**
++ * Stops the request with 403 when the permission is missing.
++ *
++ * @param string $permission
++ * @param int $minLevel
++ * @return bool
++ */
++function core_require($permission, $minLevel = CORE_ACCESS_VIEW)
++{
++    if (core_can($permission, $minLevel)) {
++        return true;
++    }
++    http_response_code(403);
++    echo 'Forbidden';
++    exit;
++}
++
+ /**
+  * Summary of registerError
+  * @param mixed $code Code (default 'custom')
+diff --git a/modules/control_access/control_access.class.php b/modules/control_access/control_access.class.php
+index c3685e0d..d6886234 100644
+--- a/modules/control_access/control_access.class.php
++++ b/modules/control_access/control_access.class.php
+@@ -207,6 +207,7 @@ function getParams() {
+    global $id;
+ 
+    if (!$session->data['AUTHORIZED']) exit;
++   core_require($this->name, CORE_ACCESS_ADMIN);
+ 
+    if ($mode == "delete") {
+     SQLExec("DELETE FROM admin_users WHERE ID='".$id."'");
+@@ -307,30 +308,7 @@ function getParams() {
+ // --------------------------------------------------------------------
+    function checkAccess($action = "", $log = 0)
+    {
+-
+-      if (defined('NO_DATABASE_CONNECTION')) {
+-       return 1;
+-      }
+-      global $session;
+-
+-      if ($session->data['USER_ID'] == 1) 
+-         return 1;
+-  
+-      $user = SQLSelectOne("SELECT ID FROM admin_users WHERE LOGIN='".$session->data['USER_NAME']."'");
+-      if (!$user['ID'])
+-      {
+-         UnSet($session->data['AUTHORIZED']);
+-         UnSet($session->data['USER_NAME']);
+-         $this->redirect("?");
+-      }
+-
+-      if ($action != "") 
+-         $user=SQLSelectOne("SELECT ID FROM admin_users WHERE LOGIN='".$session->data['USER_NAME']."' AND (ACCESS LIKE '$action' OR ACCESS LIKE '$action,%' OR ACCESS LIKE '%,$action' OR ACCESS LIKE '%,$action,%')");
+-    
+-      if (isset($user['ID']))
+-         return 1;
+-  
+-      return 0;
++      return core_can($action) ? 1 : 0;
+    }
+ 
+ // --------------------------------------------------------------------
+diff --git a/modules/control_modules/module_edit.inc.php b/modules/control_modules/module_edit.inc.php
+index 36c2fdd2..fa91440a 100644
+--- a/modules/control_modules/module_edit.inc.php
++++ b/modules/control_modules/module_edit.inc.php
+@@ -1,5 +1,7 @@
+ <?php
+ 
++core_require($this->name, CORE_ACCESS_EDIT);
++
+ $mode2 = gr('mode2');
+ 
+ $rec = SQLSelectOne("SELECT * FROM project_modules WHERE NAME='" . DBSafe($name) . "'");
+diff --git a/modules/saverestore/saverestore.class.php b/modules/saverestore/saverestore.class.php
+index b2090a92..b612437b 100644
+--- a/modules/saverestore/saverestore.class.php
++++ b/modules/saverestore/saverestore.class.php
+@@ -88,6 +88,10 @@ class saverestore extends module
+     function run()
+     {
+         global $session;
++        $sr_mode = gr('mode');
++        if (in_array($sr_mode, array('force_update', 'auto_update_settings', 'clear', 'upload', 'dump', 'delete'))) {
++            core_require($this->name, CORE_ACCESS_ADMIN);
++        }
+         $out = array();
+         if ($this->action == 'admin') {
+             $this->admin($out);
