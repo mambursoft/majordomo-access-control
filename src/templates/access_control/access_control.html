@@ -1,0 +1,81 @@
+<div class="container-fluid">
+    <h2>Защита входа</h2>
+
+    [#if SAVED#]
+    <div class="alert alert-success">Настройки сохранены.</div>
+    [#endif SAVED#]
+    [#if UNBLOCKED#]
+    <div class="alert alert-success">Адрес разблокирован.</div>
+    [#endif UNBLOCKED#]
+
+    <div class="row">
+        <div class="col-md-6">
+            <div class="panel panel-default">
+                <div class="panel-heading">Настройки</div>
+                <div class="panel-body">
+                    <form method="post" action="?action=<#ACTION#>&mode=save" class="form-horizontal">
+                        <div class="checkbox">
+                            <label><input type="checkbox" name="enabled" value="1" [#if ENABLED#]checked[#endif ENABLED#]> Включить защиту</label>
+                        </div>
+                        <div class="form-group">
+                            <label>Максимум неудачных попыток</label>
+                            <input type="number" name="max_failures" class="form-control" value="<#MAX_FAILURES#>">
+                        </div>
+                        <div class="form-group">
+                            <label>Блокировка, секунд</label>
+                            <input type="number" name="lockout_seconds" class="form-control" value="<#LOCKOUT_SECONDS#>">
+                        </div>
+                        <div class="form-group">
+                            <label>Разрешённые IP (по одному в строке, можно с *)</label>
+                            <textarea name="allowlist" class="form-control" rows="4"><#ALLOWLIST#></textarea>
+                            <p class="help-block">Если список не пуст, все остальные адреса отклоняются.</p>
+                        </div>
+                        <div class="form-group">
+                            <label>Доверенные прокси для X-Forwarded-For</label>
+                            <textarea name="trusted_proxies" class="form-control" rows="3"><#TRUSTED_PROXIES#></textarea>
+                        </div>
+                        <button type="submit" class="btn btn-primary">Сохранить</button>
+                    </form>
+                    <p class="help-block">Журнал: <code><#LOG_PATH#></code></p>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-6">
+            <div class="panel panel-default">
+                <div class="panel-heading">Заблокированные адреса (<#TOTAL_BLOCKED#>)</div>
+                <table class="table table-condensed">
+                    <thead><tr><th>IP</th><th>Попыток</th><th>До</th><th></th></tr></thead>
+                    <tbody>
+                    [#begin BLOCKED#]
+                    <tr>
+                        <td><#IP#></td>
+                        <td><#FAILURES#></td>
+                        <td><#UNTIL#></td>
+                        <td><a class="btn btn-xs btn-default" href="?action=<#ACTION#>&mode=unblock&ip=<#IP#>">Разблокировать</a></td>
+                    </tr>
+                    [#end BLOCKED#]
+                    [#if TOTAL_BLOCKED=="0"#]
+                    <tr><td colspan="4">Нет заблокированных адресов.</td></tr>
+                    [#endif TOTAL_BLOCKED#]
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div class="panel panel-default">
+        <div class="panel-heading">Последние события (<#TOTAL_EVENTS#>)</div>
+        <table class="table table-condensed table-striped">
+            <thead><tr><th>Время</th><th>Событие</th><th>IP</th><th>Логин</th></tr></thead>
+            <tbody>
+            [#begin EVENTS#]
+            <tr><td><#TIME#></td><td><#EVENT#></td><td><#IP#></td><td><#LOGIN#></td></tr>
+            [#end EVENTS#]
+            [#if TOTAL_EVENTS=="0"#]
+            <tr><td colspan="4">Событий пока нет.</td></tr>
+            [#endif TOTAL_EVENTS#]
+            </tbody>
+        </table>
+    </div>
+</div>
