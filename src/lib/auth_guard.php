@@ -25,6 +25,26 @@ function auth_guard_default_config()
         'google_redirect_uri' => '',
         'google_allowed_domain' => '',
         'google_allowed_emails' => array(),
+        'github_enabled' => 0,
+        'github_client_id' => '',
+        'github_client_secret' => '',
+        'github_allowed_domain' => '',
+        'github_allowed_emails' => array(),
+        'facebook_enabled' => 0,
+        'facebook_client_id' => '',
+        'facebook_client_secret' => '',
+        'facebook_allowed_domain' => '',
+        'facebook_allowed_emails' => array(),
+        'microsoft_enabled' => 0,
+        'microsoft_client_id' => '',
+        'microsoft_client_secret' => '',
+        'microsoft_allowed_domain' => '',
+        'microsoft_allowed_emails' => array(),
+        'gitlab_enabled' => 0,
+        'gitlab_client_id' => '',
+        'gitlab_client_secret' => '',
+        'gitlab_allowed_domain' => '',
+        'gitlab_allowed_emails' => array(),
     );
 }
 
@@ -54,10 +74,12 @@ function auth_guard_save_config($config)
     }
     $clean['enabled'] = empty($clean['enabled']) ? 0 : 1;
     $clean['totp_enabled'] = empty($clean['totp_enabled']) ? 0 : 1;
-    $clean['google_enabled'] = empty($clean['google_enabled']) ? 0 : 1;
+    foreach (array('google_enabled', 'github_enabled', 'facebook_enabled', 'microsoft_enabled', 'gitlab_enabled') as $flag) {
+        $clean[$flag] = empty($clean[$flag]) ? 0 : 1;
+    }
     $clean['max_failures'] = max(1, (int)$clean['max_failures']);
     $clean['lockout_seconds'] = max(1, (int)$clean['lockout_seconds']);
-    foreach (array('allowlist', 'trusted_proxies', 'google_allowed_emails') as $list) {
+    foreach (array('allowlist', 'trusted_proxies', 'google_allowed_emails', 'github_allowed_emails', 'facebook_allowed_emails', 'microsoft_allowed_emails', 'gitlab_allowed_emails') as $list) {
         $clean[$list] = is_array($clean[$list]) ? array_values(array_unique($clean[$list])) : array();
     }
     auth_guard_ensure_dir();

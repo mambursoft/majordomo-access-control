@@ -29,12 +29,17 @@ class access_control extends module
             $config['allowlist'] = $this->parse_list(isset($_POST['allowlist']) ? $_POST['allowlist'] : '');
             $config['trusted_proxies'] = $this->parse_list(isset($_POST['trusted_proxies']) ? $_POST['trusted_proxies'] : '');
             $config['totp_enabled'] = !empty($_POST['totp_enabled']) ? 1 : 0;
-            $config['google_enabled'] = !empty($_POST['google_enabled']) ? 1 : 0;
-            $config['google_client_id'] = isset($_POST['google_client_id']) ? trim($_POST['google_client_id']) : '';
-            $config['google_client_secret'] = isset($_POST['google_client_secret']) ? trim($_POST['google_client_secret']) : '';
-            $config['google_redirect_uri'] = isset($_POST['google_redirect_uri']) ? trim($_POST['google_redirect_uri']) : '';
-            $config['google_allowed_domain'] = isset($_POST['google_allowed_domain']) ? trim($_POST['google_allowed_domain']) : '';
-            $config['google_allowed_emails'] = $this->parse_list(isset($_POST['google_allowed_emails']) ? $_POST['google_allowed_emails'] : '');
+            foreach (array_keys(auth_oauth_providers()) as $provider) {
+                $prefix = 'oauth_' . $provider . '_';
+                $config[$provider . '_enabled'] = !empty($_POST[$prefix . 'enabled']) ? 1 : 0;
+                $config[$provider . '_client_id'] = isset($_POST[$prefix . 'client_id']) ? trim($_POST[$prefix . 'client_id']) : '';
+                $config[$provider . '_client_secret'] = isset($_POST[$prefix . 'client_secret']) ? trim($_POST[$prefix . 'client_secret']) : '';
+                $config[$provider . '_allowed_domain'] = isset($_POST[$prefix . 'allowed_domain']) ? trim($_POST[$prefix . 'allowed_domain']) : '';
+                $config[$provider . '_allowed_emails'] = $this->parse_list(isset($_POST[$prefix . 'allowed_emails']) ? $_POST[$prefix . 'allowed_emails'] : '');
+                if ($provider === 'google') {
+                    $config['google_redirect_uri'] = isset($_POST['oauth_google_redirect_uri']) ? trim($_POST['oauth_google_redirect_uri']) : '';
+                }
+            }
             auth_guard_save_config($config);
             $out['SAVED'] = 1;
         }
@@ -67,12 +72,20 @@ class access_control extends module
         $out['ALLOWLIST'] = implode("\n", $config['allowlist']);
         $out['TRUSTED_PROXIES'] = implode("\n", $config['trusted_proxies']);
         $out['TOTP_ENABLED'] = $config['totp_enabled'] ? 1 : 0;
-        $out['GOOGLE_ENABLED'] = $config['google_enabled'] ? 1 : 0;
-        $out['GOOGLE_CLIENT_ID'] = $config['google_client_id'];
-        $out['GOOGLE_CLIENT_SECRET'] = $config['google_client_secret'];
-        $out['GOOGLE_REDIRECT_URI'] = $config['google_redirect_uri'];
-        $out['GOOGLE_ALLOWED_DOMAIN'] = $config['google_allowed_domain'];
-        $out['GOOGLE_ALLOWED_EMAILS'] = implode("\n", $config['google_allowed_emails']);
+        $out['PROVIDERS'] = array();
+        foreach (auth_oauth_providers() as $name => $meta) {
+            $providerConfig = auth_oauth_provider_config($name);
+            $out['PROVIDERS'][] = array(
+                'NAME' => $name,
+                'TITLE' => $meta['title'],
+                'ENABLED' => $providerConfig['enabled'] ? 1 : 0,
+                'CLIENT_ID' => $providerConfig['client_id'],
+                'CLIENT_SECRET' => $providerConfig['client_secret'],
+                'REDIRECT_URI' => $name === 'google' ? $config['google_redirect_uri'] : auth_oauth_redirect_uri($name, $providerConfig),
+                'ALLOWED_DOMAIN' => $providerConfig['allowed_domain'],
+                'ALLOWED_EMAILS' => implode("\n", $providerConfig['allowed_emails']),
+            );
+        }
         $out['TOKENS'] = array();
         foreach (auth_tokens_load() as $login => $info) {
             $out['TOKENS'][] = array(

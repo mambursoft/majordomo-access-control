@@ -38,29 +38,35 @@
                         <div class="checkbox">
                             <label><input type="checkbox" name="totp_enabled" value="1" [#if TOTP_ENABLED#]checked[#endif TOTP_ENABLED#]> Требовать TOTP-токен для пользователей с включённым секретом</label>
                         </div>
+                        [#begin PROVIDERS#]
+                        <hr/>
+                        <h4><#TITLE#></h4>
                         <div class="checkbox">
-                            <label><input type="checkbox" name="google_enabled" value="1" [#if GOOGLE_ENABLED#]checked[#endif GOOGLE_ENABLED#]> Разрешить вход через Google</label>
+                            <label><input type="checkbox" name="oauth_<#NAME#>_enabled" value="1" [#if ENABLED#]checked[#endif ENABLED#]> Разрешить вход через <#TITLE#></label>
                         </div>
                         <div class="form-group">
-                            <label>Google Client ID</label>
-                            <input type="text" name="google_client_id" class="form-control" value="<#GOOGLE_CLIENT_ID#>">
+                            <label>Client ID</label>
+                            <input type="text" name="oauth_<#NAME#>_client_id" class="form-control" value="<#CLIENT_ID#>">
                         </div>
                         <div class="form-group">
-                            <label>Google Client Secret</label>
-                            <input type="password" name="google_client_secret" class="form-control" value="<#GOOGLE_CLIENT_SECRET#>">
+                            <label>Client Secret</label>
+                            <input type="password" name="oauth_<#NAME#>_client_secret" class="form-control" value="<#CLIENT_SECRET#>">
                         </div>
+                        [#if NAME=="google"#]
                         <div class="form-group">
                             <label>Redirect URI (по умолчанию /auth_oauth.php)</label>
-                            <input type="text" name="google_redirect_uri" class="form-control" value="<#GOOGLE_REDIRECT_URI#>">
+                            <input type="text" name="oauth_google_redirect_uri" class="form-control" value="<#REDIRECT_URI#>">
                         </div>
+                        [#endif NAME#]
                         <div class="form-group">
                             <label>Разрешённый домен почты</label>
-                            <input type="text" name="google_allowed_domain" class="form-control" value="<#GOOGLE_ALLOWED_DOMAIN#>">
+                            <input type="text" name="oauth_<#NAME#>_allowed_domain" class="form-control" value="<#ALLOWED_DOMAIN#>">
                         </div>
                         <div class="form-group">
                             <label>Разрешённые адреса почты (по одному в строке)</label>
-                            <textarea name="google_allowed_emails" class="form-control" rows="3"><#GOOGLE_ALLOWED_EMAILS#></textarea>
+                            <textarea name="oauth_<#NAME#>_allowed_emails" class="form-control" rows="2"><#ALLOWED_EMAILS#></textarea>
                         </div>
+                        [#end PROVIDERS#]
                         <button type="submit" class="btn btn-primary">Сохранить</button>
                     </form>
                     <p class="help-block">Журнал: <code><#LOG_PATH#></code></p>

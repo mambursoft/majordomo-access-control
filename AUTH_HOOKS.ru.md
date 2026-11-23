@@ -90,22 +90,27 @@ if (auth_tokens_is_required($login, $otpCode)) {
 Секреты и резервные коды создаются в интерфейсе `?action=access_control`.
 Формат URI совместим с Google Authenticator, Authy и FreeOTP.
 
-## 7. Вход через Google (опционально)
+## 7. Вход через OAuth-провайдеров (опционально)
 
-Отключён по умолчанию, чтобы не требовать интернет в DMZ.
+Поддерживаются Google, GitHub, Facebook, Microsoft и GitLab. Все провайдеры
+отключены по умолчанию, чтобы не требовать интернет в DMZ.
 
 1. Скопируйте `src/lib/auth_oauth.php` в `lib/auth_oauth.php`, а
    `src/auth_oauth.php` — в корень сайта.
-2. В настройках модуля укажите Client ID, Client Secret и Redirect URI
-   (`https://example.com/auth_oauth.php`), домен или список адресов почты.
-3. В `Google Cloud Console` создайте OAuth-клиент и добавьте тот же Redirect URI.
+2. В настройках модуля для нужного провайдера укажите Client ID, Client Secret,
+   домен или список адресов почты. Для Google также можно задать Redirect URI
+   (по умолчанию `/auth_oauth.php`), для остальных —
+   `/auth_oauth.php?provider=github` и т.п.
+3. В кабинете провайдера создайте OAuth-клиент и добавьте тот же Redirect URI.
 4. Кнопку на форме входа можно вывести так:
 
 ```php
 include_once(ROOT . 'lib/auth_oauth.php');
-$oauthUrl = auth_oauth_authorization_url();
-if ($oauthUrl) {
-    echo '<a class="btn btn-default" href="' . htmlspecialchars($oauthUrl, ENT_QUOTES, 'UTF-8') . '">Войти через Google</a>';
+foreach (auth_oauth_providers() as $name => $meta) {
+    $oauthUrl = auth_oauth_authorization_url($name);
+    if ($oauthUrl) {
+        echo '<a class="btn btn-default" href="' . htmlspecialchars($oauthUrl, ENT_QUOTES, 'UTF-8') . '">Войти через ' . htmlspecialchars($meta['title'], ENT_QUOTES, 'UTF-8') . '</a>';
+    }
 }
 ```
 

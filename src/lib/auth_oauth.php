@@ -1,44 +1,126 @@
 <?php
 /**
- * Опциональная аутентификация через Google OAuth 2.0.
- * Отключена по умолчанию: DMZ-установки работают без интернета.
+ * Опциональная аутентификация через популярные OAuth-провайдеры.
+ * Все провайдеры выключены по умолчанию: DMZ-установки работают без интернета.
  */
 
-function auth_oauth_config()
+function auth_oauth_providers()
 {
-    return auth_guard_config();
+    return array(
+        'google' => array(
+            'title' => 'Google',
+            'authorize' => 'https://accounts.google.com/o/oauth2/v2/auth',
+            'token' => 'https://oauth2.googleapis.com/token',
+            'userinfo' => 'https://www.googleapis.com/oauth2/v3/userinfo',
+            'scope' => 'openid email profile',
+            'extra' => array('prompt' => 'select_account'),
+        ),
+        'github' => array(
+            'title' => 'GitHub',
+            'authorize' => 'https://github.com/login/oauth/authorize',
+            'token' => 'https://github.com/login/oauth/access_token',
+            'userinfo' => 'https://api.github.com/user',
+            'scope' => 'read:user user:email',
+            'extra' => array('allow_signup' => 'false'),
+        ),
+        'facebook' => array(
+            'title' => 'Facebook',
+            'authorize' => 'https://www.facebook.com/v19.0/dialog/oauth',
+            'token' => 'https://graph.facebook.com/v19.0/oauth/access_token',
+            'userinfo' => 'https://graph.facebook.com/me?fields=id,name,email',
+            'scope' => 'email',
+            'extra' => array(),
+        ),
+        'microsoft' => array(
+            'title' => 'Microsoft',
+            'authorize' => 'https://login.microsoftonline.com/common/oauth2/v2.0/authorize',
+            'token' => 'https://login.microsoftonline.com/common/oauth2/v2.0/token',
+            'userinfo' => 'https://graph.microsoft.com/oidc/userinfo',
+            'scope' => 'openid email profile',
+            'extra' => array('prompt' => 'select_account'),
+        ),
+        'gitlab' => array(
+            'title' => 'GitLab',
+            'authorize' => 'https://gitlab.com/oauth/authorize',
+            'token' => 'https://gitlab.com/oauth/token',
+            'userinfo' => 'https://gitlab.com/api/v4/user',
+            'scope' => 'read_user',
+            'extra' => array(),
+        ),
+    );
 }
 
-function auth_oauth_redirect_uri($config)
+function auth_oauth_provider($provider)
 {
-    if (!empty($config['google_redirect_uri'])) {
-        return $config['google_redirect_uri'];
+    $providers = auth_oauth_providers();
+    return isset($providers[$provider]) ? $providers[$provider] : array();
+}
+
+function auth_oauth_provider_config($provider)
+{
+    $config = auth_guard_config();
+    $result = array('enabled' => 0, 'client_id' => '', 'client_secret' => '', 'allowed_domain' => '', 'allowed_emails' => array());
+    if ($provider === 'google') {
+        // Обратная совместимость с первыми версиями модуля.
+        $result['enabled'] = $config['google_enabled'];
+        $result['client_id'] = $config['google_client_id'];
+        $result['client_secret'] = $config['google_client_secret'];
+        $result['redirect_uri'] = $config['google_redirect_uri'];
+        $result['allowed_domain'] = $config['google_allowed_domain'];
+        $result['allowed_emails'] = $config['google_allowed_emails'];
+        return $result;
+    }
+    foreach (array('enabled', 'client_id', 'client_secret', 'allowed_domain', 'allowed_emails') as $key) {
+        $configKey = $provider . '_' . $key;
+        if (array_key_exists($configKey, $config)) {
+            $result[$key] = $config[$configKey];
+        }
+    }
+    $result['redirect_uri'] = '';
+    return $result;
+}
+
+function auth_oauth_redirect_uri($provider = 'google', $config = null)
+{
+    if ($config === null) {
+        $config = auth_oauth_provider_config($provider);
+    }
+    if (!empty($config['redirect_uri'])) {
+        return $config['redirect_uri'];
     }
     $scheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
     $host = isset($_SERVER['HTTP_HOST']) ? $_SERVER['HTTP_HOST'] : 'localhost';
-    return $scheme . '://' . $host . '/auth_oauth.php';
+    $url = $scheme . '://' . $host . '/auth_oauth.php';
+    if ($provider !== 'google') {
+        $url .= '?provider=' . rawurlencode($provider);
+    }
+    return $url;
 }
 
-function auth_oauth_authorization_url()
+function auth_oauth_authorization_url($provider = 'google')
 {
-    $config = auth_oauth_config();
-    if (empty($config['google_enabled']) || empty($config['google_client_id'])) {
-        return '';
-    }
-    if (empty($_SESSION)) {
+    $meta = auth_oauth_provider($provider);
+    $config = auth_oauth_provider_config($provider);
+    if (!$meta || empty($config['enabled']) || empty($config['client_id']) || !isset($_SESSION)) {
         return '';
     }
     $state = bin2hex(random_bytes(16));
-    $_SESSION['auth_oauth_state'] = $state;
+    if (!isset($_SESSION['auth_oauth_state']) || !is_array($_SESSION['auth_oauth_state'])) {
+        $_SESSION['auth_oauth_state'] = array();
+    }
+    $_SESSION['auth_oauth_state'][$provider] = $state;
+
     $params = array(
-        'client_id' => $config['google_client_id'],
-        'redirect_uri' => auth_oauth_redirect_uri($config),
+        'client_id' => $config['client_id'],
+        'redirect_uri' => auth_oauth_redirect_uri($provider, $config),
         'response_type' => 'code',
-        'scope' => 'openid email profile',
+        'scope' => $meta['scope'],
         'state' => $state,
-        'prompt' => 'select_account',
     );
-    return 'https://accounts.google.com/o/oauth2/v2/auth?' . http_build_query($params);
+    foreach ($meta['extra'] as $key => $value) {
+        $params[$key] = $value;
+    }
+    return $meta['authorize'] . '?' . http_build_query($params);
 }
 
 function auth_oauth_request($url, $post = null, $headers = array())
@@ -72,45 +154,74 @@ function auth_oauth_request($url, $post = null, $headers = array())
     return $body === false ? '' : $body;
 }
 
-function auth_oauth_exchange_code($code, $config)
+function auth_oauth_exchange_code($code, $config, $provider)
 {
-    $response = auth_oauth_request('https://oauth2.googleapis.com/token', array(
+    $meta = auth_oauth_provider($provider);
+    $headers = array('Accept: application/json', 'User-Agent: MajorDoMo');
+    $response = auth_oauth_request($meta['token'], array(
         'code' => $code,
-        'client_id' => $config['google_client_id'],
-        'client_secret' => $config['google_client_secret'],
-        'redirect_uri' => auth_oauth_redirect_uri($config),
+        'client_id' => $config['client_id'],
+        'client_secret' => $config['client_secret'],
+        'redirect_uri' => auth_oauth_redirect_uri($provider, $config),
         'grant_type' => 'authorization_code',
-    ));
+    ), $headers);
     $data = json_decode($response, true);
+    if (!is_array($data)) {
+        $data = array();
+        parse_str($response, $data);
+    }
     return !empty($data['access_token']) ? $data['access_token'] : '';
 }
 
-function auth_oauth_userinfo($accessToken)
+function auth_oauth_userinfo($accessToken, $provider)
 {
-    $response = auth_oauth_request('https://www.googleapis.com/oauth2/v3/userinfo', null, array(
-        'Authorization: Bearer ' . $accessToken,
-    ));
+    $meta = auth_oauth_provider($provider);
+    $headers = array('Accept: application/json', 'User-Agent: MajorDoMo', 'Authorization: Bearer ' . $accessToken);
+    $response = auth_oauth_request($meta['userinfo'], null, $headers);
     $data = json_decode($response, true);
-    return is_array($data) ? $data : array();
+    if (!is_array($data)) {
+        $data = array();
+    }
+
+    if ($provider === 'github' && empty($data['email'])) {
+        $emails = json_decode(auth_oauth_request('https://api.github.com/user/emails', null, $headers), true);
+        if (is_array($emails)) {
+            foreach ($emails as $item) {
+                if (!empty($item['primary']) && !empty($item['verified']) && !empty($item['email'])) {
+                    $data['email'] = $item['email'];
+                    $data['email_verified'] = true;
+                    break;
+                }
+            }
+        }
+    }
+    return $data;
 }
 
-function auth_oauth_email_allowed($email, $verified, $config)
+function auth_oauth_email_allowed($email, $verified, $config, $provider = 'google')
 {
     $email = strtolower(trim((string)$email));
-    if ($email === '' || empty($verified)) {
+    if ($email === '') {
         return false;
     }
-    if (!empty($config['google_allowed_emails'])) {
-        foreach ($config['google_allowed_emails'] as $allowed) {
+    // GitHub/GitLab/Microsoft/Facebook не всегда возвращают явный флаг подтверждения.
+    if ($provider === 'google' && empty($verified)) {
+        return false;
+    }
+    if ($provider === 'github' && isset($verified) && empty($verified)) {
+        return false;
+    }
+    if (!empty($config['allowed_emails'])) {
+        foreach ($config['allowed_emails'] as $allowed) {
             if (strtolower(trim($allowed)) === $email) {
                 return true;
             }
         }
         return false;
     }
-    if (!empty($config['google_allowed_domain'])) {
+    if (!empty($config['allowed_domain'])) {
         $domain = substr($email, strrpos($email, '@') + 1);
-        return strtolower($domain) === strtolower(trim($config['google_allowed_domain']));
+        return strtolower($domain) === strtolower(trim($config['allowed_domain']));
     }
     return false;
 }
@@ -143,28 +254,32 @@ function auth_oauth_complete($user)
 
 function auth_oauth_handle_callback()
 {
-    global $session;
-    $config = auth_oauth_config();
-    if (empty($config['google_enabled'])) {
-        return array('error' => 'Вход через Google отключён');
+    $provider = isset($_GET['provider']) ? (string)$_GET['provider'] : 'google';
+    $meta = auth_oauth_provider($provider);
+    if (!$meta) {
+        return array('error' => 'Неизвестный провайдер OAuth');
+    }
+    $config = auth_oauth_provider_config($provider);
+    if (empty($config['enabled'])) {
+        return array('error' => 'Вход через ' . $meta['title'] . ' отключён');
     }
     $state = isset($_GET['state']) ? (string)$_GET['state'] : '';
-    $expected = isset($_SESSION['auth_oauth_state']) ? (string)$_SESSION['auth_oauth_state'] : '';
+    $expected = isset($_SESSION['auth_oauth_state'][$provider]) ? (string)$_SESSION['auth_oauth_state'][$provider] : '';
     if ($state === '' || $expected === '' || !hash_equals($expected, $state)) {
         return array('error' => 'Неверное состояние OAuth (CSRF)');
     }
-    unset($_SESSION['auth_oauth_state']);
+    unset($_SESSION['auth_oauth_state'][$provider]);
     if (empty($_GET['code'])) {
         return array('error' => 'Код авторизации не получен');
     }
-    $token = auth_oauth_exchange_code((string)$_GET['code'], $config);
+    $token = auth_oauth_exchange_code((string)$_GET['code'], $config, $provider);
     if ($token === '') {
         return array('error' => 'Не удалось получить токен доступа');
     }
-    $info = auth_oauth_userinfo($token);
+    $info = auth_oauth_userinfo($token, $provider);
     $email = isset($info['email']) ? $info['email'] : '';
     $verified = !empty($info['email_verified']);
-    if (!auth_oauth_email_allowed($email, $verified, $config)) {
+    if (!auth_oauth_email_allowed($email, $verified, $config, $provider)) {
         return array('error' => 'Адрес почты не разрешён для входа');
     }
     $user = auth_oauth_find_user($email);
