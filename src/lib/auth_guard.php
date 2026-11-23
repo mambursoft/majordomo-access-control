@@ -45,6 +45,23 @@ function auth_guard_default_config()
         'gitlab_client_secret' => '',
         'gitlab_allowed_domain' => '',
         'gitlab_allowed_emails' => array(),
+        'apple_enabled' => 0,
+        'apple_client_id' => '',
+        'apple_team_id' => '',
+        'apple_key_id' => '',
+        'apple_private_key' => '',
+        'apple_redirect_uri' => '',
+        'apple_allowed_domain' => '',
+        'apple_allowed_emails' => array(),
+        'telegram_bot_token' => '',
+        'email_from' => '',
+        'twofa_ttl' => 300,
+        'voice_enabled' => 0,
+        'voice_terminal' => '',
+        'voice_start_hour' => 7,
+        'voice_end_hour' => 22,
+        'voice_max_per_hour' => 3,
+        'voice_private_only' => 1,
     );
 }
 
@@ -74,12 +91,12 @@ function auth_guard_save_config($config)
     }
     $clean['enabled'] = empty($clean['enabled']) ? 0 : 1;
     $clean['totp_enabled'] = empty($clean['totp_enabled']) ? 0 : 1;
-    foreach (array('google_enabled', 'github_enabled', 'facebook_enabled', 'microsoft_enabled', 'gitlab_enabled') as $flag) {
+    foreach (array('google_enabled', 'github_enabled', 'facebook_enabled', 'microsoft_enabled', 'gitlab_enabled', 'apple_enabled', 'voice_enabled', 'voice_private_only') as $flag) {
         $clean[$flag] = empty($clean[$flag]) ? 0 : 1;
     }
     $clean['max_failures'] = max(1, (int)$clean['max_failures']);
     $clean['lockout_seconds'] = max(1, (int)$clean['lockout_seconds']);
-    foreach (array('allowlist', 'trusted_proxies', 'google_allowed_emails', 'github_allowed_emails', 'facebook_allowed_emails', 'microsoft_allowed_emails', 'gitlab_allowed_emails') as $list) {
+    foreach (array('allowlist', 'trusted_proxies', 'google_allowed_emails', 'github_allowed_emails', 'facebook_allowed_emails', 'microsoft_allowed_emails', 'gitlab_allowed_emails', 'apple_allowed_emails') as $list) {
         $clean[$list] = is_array($clean[$list]) ? array_values(array_unique($clean[$list])) : array();
     }
     auth_guard_ensure_dir();

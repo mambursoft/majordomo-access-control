@@ -47,6 +47,15 @@ function auth_oauth_providers()
             'scope' => 'read_user',
             'extra' => array(),
         ),
+        'apple' => array(
+            'title' => 'Apple',
+            'authorize' => 'https://appleid.apple.com/auth/authorize',
+            'token' => 'https://appleid.apple.com/auth/token',
+            'userinfo' => '',
+            'scope' => 'name email',
+            'extra' => array('response_mode' => 'form_post'),
+            'format' => 'apple',
+        ),
     );
 }
 
@@ -56,10 +65,53 @@ function auth_oauth_provider($provider)
     return isset($providers[$provider]) ? $providers[$provider] : array();
 }
 
+function auth_oauth_base64url($data)
+{
+    return rtrim(strtr(base64_encode($data), '+/', '-_'), '=');
+}
+
+function auth_oauth_apple_client_secret($config)
+{
+    if (empty($config['apple_team_id']) || empty($config['apple_key_id']) || empty($config['apple_client_id']) || empty($config['apple_private_key'])) {
+        return '';
+    }
+    if (!function_exists('openssl_sign')) {
+        return '';
+    }
+    $header = array('alg' => 'ES256', 'kid' => $config['apple_key_id'], 'typ' => 'JWT');
+    $now = time();
+    $payload = array(
+        'iss' => $config['apple_team_id'],
+        'iat' => $now,
+        'exp' => $now + 3600,
+        'aud' => 'https://appleid.apple.com',
+        'sub' => $config['apple_client_id'],
+    );
+    $signingInput = auth_oauth_base64url(json_encode($header)) . '.' . auth_oauth_base64url(json_encode($payload));
+    $key = openssl_pkey_get_private($config['apple_private_key']);
+    if (!$key) {
+        return '';
+    }
+    $signature = '';
+    if (!openssl_sign($signingInput, $signature, $key, OPENSSL_ALGO_SHA256)) {
+        return '';
+    }
+    return $signingInput . '.' . auth_oauth_base64url($signature);
+}
+
 function auth_oauth_provider_config($provider)
 {
     $config = auth_guard_config();
     $result = array('enabled' => 0, 'client_id' => '', 'client_secret' => '', 'allowed_domain' => '', 'allowed_emails' => array());
+    if ($provider === 'apple') {
+        $result['enabled'] = $config['apple_enabled'];
+        $result['client_id'] = $config['apple_client_id'];
+        $result['client_secret'] = auth_oauth_apple_client_secret($config);
+        $result['redirect_uri'] = $config['apple_redirect_uri'];
+        $result['allowed_domain'] = $config['apple_allowed_domain'];
+        $result['allowed_emails'] = $config['apple_allowed_emails'];
+        return $result;
+    }
     if ($provider === 'google') {
         // Обратная совместимость с первыми версиями модуля.
         $result['enabled'] = $config['google_enabled'];
@@ -154,7 +206,7 @@ function auth_oauth_request($url, $post = null, $headers = array())
     return $body === false ? '' : $body;
 }
 
-function auth_oauth_exchange_code($code, $config, $provider)
+function auth_oauth_token_data($code, $config, $provider)
 {
     $meta = auth_oauth_provider($provider);
     $headers = array('Accept: application/json', 'User-Agent: MajorDoMo');
@@ -170,7 +222,24 @@ function auth_oauth_exchange_code($code, $config, $provider)
         $data = array();
         parse_str($response, $data);
     }
+    return $data;
+}
+
+function auth_oauth_exchange_code($code, $config, $provider)
+{
+    $data = auth_oauth_token_data($code, $config, $provider);
     return !empty($data['access_token']) ? $data['access_token'] : '';
+}
+
+function auth_oauth_parse_id_token($token)
+{
+    $parts = explode('.', (string)$token);
+    if (count($parts) < 2) {
+        return array();
+    }
+    $json = base64_decode(strtr($parts[1], '-_', '+/'));
+    $claims = json_decode($json, true);
+    return is_array($claims) ? $claims : array();
 }
 
 function auth_oauth_userinfo($accessToken, $provider)
@@ -263,20 +332,39 @@ function auth_oauth_handle_callback()
     if (empty($config['enabled'])) {
         return array('error' => 'Вход через ' . $meta['title'] . ' отключён');
     }
-    $state = isset($_GET['state']) ? (string)$_GET['state'] : '';
+    $state = isset($_GET['state']) ? (string)$_GET['state'] : (isset($_POST['state']) ? (string)$_POST['state'] : '');
     $expected = isset($_SESSION['auth_oauth_state'][$provider]) ? (string)$_SESSION['auth_oauth_state'][$provider] : '';
     if ($state === '' || $expected === '' || !hash_equals($expected, $state)) {
         return array('error' => 'Неверное состояние OAuth (CSRF)');
     }
     unset($_SESSION['auth_oauth_state'][$provider]);
-    if (empty($_GET['code'])) {
+    $code = isset($_GET['code']) ? (string)$_GET['code'] : (isset($_POST['code']) ? (string)$_POST['code'] : '');
+    if ($code === '') {
         return array('error' => 'Код авторизации не получен');
     }
-    $token = auth_oauth_exchange_code((string)$_GET['code'], $config, $provider);
-    if ($token === '') {
+    $tokenData = auth_oauth_token_data($code, $config, $provider);
+    if (empty($tokenData['access_token']) && empty($tokenData['id_token'])) {
         return array('error' => 'Не удалось получить токен доступа');
     }
-    $info = auth_oauth_userinfo($token, $provider);
+    if ($provider === 'apple') {
+        $claims = auth_oauth_parse_id_token(isset($tokenData['id_token']) ? $tokenData['id_token'] : '');
+        $aud = isset($claims['aud']) ? $claims['aud'] : '';
+        if ($aud !== $config['client_id']) {
+            return array('error' => 'Неверная аудитория токена Apple');
+        }
+        if (!empty($claims['exp']) && (int)$claims['exp'] < time()) {
+            return array('error' => 'Токен Apple истёк');
+        }
+        $info = $claims;
+        if (!empty($tokenData['user'])) {
+            $profile = json_decode($tokenData['user'], true);
+            if (is_array($profile)) {
+                $info = array_merge($info, $profile);
+            }
+        }
+    } else {
+        $info = auth_oauth_userinfo($tokenData['access_token'], $provider);
+    }
     $email = isset($info['email']) ? $info['email'] : '';
     $verified = !empty($info['email_verified']);
     if (!auth_oauth_email_allowed($email, $verified, $config, $provider)) {

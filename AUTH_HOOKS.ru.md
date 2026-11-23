@@ -92,8 +92,11 @@ if (auth_tokens_is_required($login, $otpCode)) {
 
 ## 7. Вход через OAuth-провайдеров (опционально)
 
-Поддерживаются Google, GitHub, Facebook, Microsoft и GitLab. Все провайдеры
-отключены по умолчанию, чтобы не требовать интернет в DMZ.
+Поддерживаются Google, GitHub, Facebook, Microsoft, GitLab и Apple (Sign in with
+Apple). Все провайдеры отключены по умолчанию, чтобы не требовать интернет в DMZ.
+Для Apple дополнительно нужны Team ID, Key ID и содержимое приватного ключа
+`.p8`: модуль сам собирает client_secret в формате JWT (ES256) и проверяет
+`aud`, `exp` и адрес почты из id_token.
 
 1. Скопируйте `src/lib/auth_oauth.php` в `lib/auth_oauth.php`, а
    `src/auth_oauth.php` — в корень сайта.
@@ -117,3 +120,36 @@ foreach (auth_oauth_providers() as $name => $meta) {
 Пользователь находится по `EMAIL` или `LOGIN` в `admin_users`; новые записи
 автоматически не создаются. Callback проверяет `state`, `email_verified`,
 разрешённый домен/адрес и затем открывает обычную сессию панели.
+
+## 8. Второй фактор: Telegram, email и голос
+
+Скопируйте `src/lib/auth_2fa.php` в `lib/auth_2fa.php` и подключите его в
+`control_access.class.php`. В интерфейсе `?action=access_control` на вкладке
+«Двухфакторная» задайте:
+
+- токен Telegram-бота и chat ID пользователя;
+- адрес отправителя для email;
+- время жизни кода;
+- для голосового MFA — терминал, дневной интервал (часы), лимит запросов в час
+  и требование частной сети.
+
+Голосовой MFA дополнительно проверяет, что IP входит в частный диапазон, что текущий
+час попадает в разрешённое окно, и что лимит запросов за последний час не
+исчерпан. Код озвучивается функцией ядра `sayTo()`/`say()` по цифрам.
+
+В форме входа после пароля проверьте необходимость второго фактора:
+
+```php
+include_once(ROOT . 'lib/auth_2fa.php');
+$code = isset($_POST['otp']) ? trim($_POST['otp']) : '';
+if (auth_2fa_required($login)) {
+    if (!auth_2fa_verify_code($login, $code)) {
+        $out['ERRMESS'] = 'Неверный или просроченный код подтверждения';
+    }
+} elseif (auth_tokens_is_required($login, $code)) {
+    $out['ERRMESS'] = 'Неверный код TOTP';
+}
+```
+
+Кнопка «Тест кода» в интерфейсе отправляет код выбранным каналом без изменения
+сессии.

@@ -1,79 +1,40 @@
 <div class="container-fluid">
     <h2>Защита входа</h2>
 
-    [#if SAVED#]
-    <div class="alert alert-success">Настройки сохранены.</div>
-    [#endif SAVED#]
-    [#if UNBLOCKED#]
-    <div class="alert alert-success">Адрес разблокирован.</div>
-    [#endif UNBLOCKED#]
+    [#if SAVED#]<div class="alert alert-success">Настройки сохранены.</div>[#endif SAVED#]
+    [#if SAVED_2FA#]<div class="alert alert-success">Настройки 2FA сохранены.</div>[#endif SAVED_2FA#]
+    [#if TWOFA_SET#]<div class="alert alert-success">Способ 2FA обновлён.</div>[#endif TWOFA_SET#]
+    [#if TWOFA_TEST#]<div class="alert alert-info"><#TWOFA_TEST#></div>[#endif TWOFA_TEST#]
+    [#if UNBLOCKED#]<div class="alert alert-success">Адрес разблокирован.</div>[#endif UNBLOCKED#]
+    [#if TOKEN_DELETED#]<div class="alert alert-success">Токен удалён.</div>[#endif TOKEN_DELETED#]
 
+    <ul class="nav nav-tabs">
+        <li [#if SHOW_SETTINGS#]class="active"[#endif SHOW_SETTINGS#]><a href="?action=<#ACTION#>&tab=settings">Основные</a></li>
+        <li [#if SHOW_PROVIDERS#]class="active"[#endif SHOW_PROVIDERS#]><a href="?action=<#ACTION#>&tab=providers">Провайдеры входа</a></li>
+        <li [#if SHOW_2FA#]class="active"[#endif SHOW_2FA#]><a href="?action=<#ACTION#>&tab=2fa">Двухфакторная</a></li>
+        <li [#if SHOW_MANUAL#]class="active"[#endif SHOW_MANUAL#]><a href="?action=<#ACTION#>&tab=manual">Мануал</a></li>
+    </ul>
+    <div class="tab-content" style="padding-top: 15px;">
+
+    [#if SHOW_SETTINGS#]
     <div class="row">
         <div class="col-md-6">
             <div class="panel panel-default">
-                <div class="panel-heading">Настройки</div>
+                <div class="panel-heading">Настройки защиты</div>
                 <div class="panel-body">
-                    <form method="post" action="?action=<#ACTION#>&mode=save" class="form-horizontal">
-                        <div class="checkbox">
-                            <label><input type="checkbox" name="enabled" value="1" [#if ENABLED#]checked[#endif ENABLED#]> Включить защиту</label>
-                        </div>
-                        <div class="form-group">
-                            <label>Максимум неудачных попыток</label>
-                            <input type="number" name="max_failures" class="form-control" value="<#MAX_FAILURES#>">
-                        </div>
-                        <div class="form-group">
-                            <label>Блокировка, секунд</label>
-                            <input type="number" name="lockout_seconds" class="form-control" value="<#LOCKOUT_SECONDS#>">
-                        </div>
-                        <div class="form-group">
-                            <label>Разрешённые IP (по одному в строке, можно с *)</label>
-                            <textarea name="allowlist" class="form-control" rows="4"><#ALLOWLIST#></textarea>
-                            <p class="help-block">Если список не пуст, все остальные адреса отклоняются.</p>
-                        </div>
-                        <div class="form-group">
-                            <label>Доверенные прокси для X-Forwarded-For</label>
-                            <textarea name="trusted_proxies" class="form-control" rows="3"><#TRUSTED_PROXIES#></textarea>
-                        </div>
-                        <hr/>
-                        <div class="checkbox">
-                            <label><input type="checkbox" name="totp_enabled" value="1" [#if TOTP_ENABLED#]checked[#endif TOTP_ENABLED#]> Требовать TOTP-токен для пользователей с включённым секретом</label>
-                        </div>
-                        [#begin PROVIDERS#]
-                        <hr/>
-                        <h4><#TITLE#></h4>
-                        <div class="checkbox">
-                            <label><input type="checkbox" name="oauth_<#NAME#>_enabled" value="1" [#if ENABLED#]checked[#endif ENABLED#]> Разрешить вход через <#TITLE#></label>
-                        </div>
-                        <div class="form-group">
-                            <label>Client ID</label>
-                            <input type="text" name="oauth_<#NAME#>_client_id" class="form-control" value="<#CLIENT_ID#>">
-                        </div>
-                        <div class="form-group">
-                            <label>Client Secret</label>
-                            <input type="password" name="oauth_<#NAME#>_client_secret" class="form-control" value="<#CLIENT_SECRET#>">
-                        </div>
-                        [#if NAME=="google"#]
-                        <div class="form-group">
-                            <label>Redirect URI (по умолчанию /auth_oauth.php)</label>
-                            <input type="text" name="oauth_google_redirect_uri" class="form-control" value="<#REDIRECT_URI#>">
-                        </div>
-                        [#endif NAME#]
-                        <div class="form-group">
-                            <label>Разрешённый домен почты</label>
-                            <input type="text" name="oauth_<#NAME#>_allowed_domain" class="form-control" value="<#ALLOWED_DOMAIN#>">
-                        </div>
-                        <div class="form-group">
-                            <label>Разрешённые адреса почты (по одному в строке)</label>
-                            <textarea name="oauth_<#NAME#>_allowed_emails" class="form-control" rows="2"><#ALLOWED_EMAILS#></textarea>
-                        </div>
-                        [#end PROVIDERS#]
+                    <form method="post" action="?action=<#ACTION#>&mode=save">
+                        <div class="checkbox"><label><input type="checkbox" name="enabled" value="1" [#if ENABLED#]checked[#endif ENABLED#]> Включить защиту</label></div>
+                        <div class="form-group"><label>Максимум неудачных попыток</label><input type="number" name="max_failures" class="form-control" value="<#MAX_FAILURES#>"></div>
+                        <div class="form-group"><label>Блокировка, секунд</label><input type="number" name="lockout_seconds" class="form-control" value="<#LOCKOUT_SECONDS#>"></div>
+                        <div class="form-group"><label>Разрешённые IP (по одному в строке, можно с *)</label><textarea name="allowlist" class="form-control" rows="3"><#ALLOWLIST#></textarea></div>
+                        <div class="form-group"><label>Доверенные прокси для X-Forwarded-For</label><textarea name="trusted_proxies" class="form-control" rows="2"><#TRUSTED_PROXIES#></textarea></div>
+                        <div class="checkbox"><label><input type="checkbox" name="totp_enabled" value="1" [#if TOTP_ENABLED#]checked[#endif TOTP_ENABLED#]> Требовать TOTP для пользователей с секретом</label></div>
                         <button type="submit" class="btn btn-primary">Сохранить</button>
                     </form>
                     <p class="help-block">Журнал: <code><#LOG_PATH#></code></p>
                 </div>
             </div>
         </div>
-
         <div class="col-md-6">
             <div class="panel panel-default">
                 <div class="panel-heading">Заблокированные адреса (<#TOTAL_BLOCKED#>)</div>
@@ -81,58 +42,137 @@
                     <thead><tr><th>IP</th><th>Попыток</th><th>До</th><th></th></tr></thead>
                     <tbody>
                     [#begin BLOCKED#]
-                    <tr>
-                        <td><#IP#></td>
-                        <td><#FAILURES#></td>
-                        <td><#UNTIL#></td>
-                        <td><a class="btn btn-xs btn-default" href="?action=<#ACTION#>&mode=unblock&ip=<#IP#>">Разблокировать</a></td>
-                    </tr>
+                    <tr><td><#IP#></td><td><#FAILURES#></td><td><#UNTIL#></td>
+                        <td><a class="btn btn-xs btn-default" href="?action=<#ACTION#>&mode=unblock&ip=<#IP#>">Разблокировать</a></td></tr>
                     [#end BLOCKED#]
-                    [#if TOTAL_BLOCKED=="0"#]
-                    <tr><td colspan="4">Нет заблокированных адресов.</td></tr>
-                    [#endif TOTAL_BLOCKED#]
+                    [#if TOTAL_BLOCKED=="0"#]<tr><td colspan="4">Нет заблокированных адресов.</td></tr>[#endif TOTAL_BLOCKED#]
                     </tbody>
                 </table>
             </div>
         </div>
     </div>
+    [#endif SHOW_SETTINGS#]
 
-    [#if NEW_SECRET#]
-    <div class="alert alert-warning">
-        <h4>Секрет создан для пользователя <#NEW_LOGIN#></h4>
-        <p>Секрет: <code><#NEW_SECRET#></code></p>
-        <p>Ссылка для приложения: <code><#NEW_URI#></code></p>
-        <pre><#NEW_BACKUP#></pre>
-        <p>Сохраните резервные коды: они показываются только один раз.</p>
-    </div>
-    [#endif NEW_SECRET#]
-
-    <div class="panel panel-default">
-        <div class="panel-heading">TOTP-токены (<#TOTAL_TOKENS#>)</div>
-        <div class="panel-body">
-            <form method="post" action="?action=<#ACTION#>&mode=token_new" class="form-inline">
-                <div class="form-group">
-                    <label>Логин пользователя</label>
-                    <input type="text" name="login" class="form-control" required>
+    [#if SHOW_PROVIDERS#]
+    <form method="post" action="?action=<#ACTION#>&mode=save">
+        [#begin PROVIDERS#]
+        <div class="panel panel-default">
+            <div class="panel-heading"><strong><#TITLE#></strong></div>
+            <div class="panel-body">
+                <div class="checkbox"><label><input type="checkbox" name="oauth_<#NAME#>_enabled" value="1" [#if ENABLED#]checked[#endif ENABLED#]> Разрешить вход через <#TITLE#></label></div>
+                <div class="row">
+                    <div class="col-md-4"><label>Client ID</label><input type="text" name="oauth_<#NAME#>_client_id" class="form-control" value="<#CLIENT_ID#>"></div>
+                    <div class="col-md-4"><label>Client Secret</label><input type="password" name="oauth_<#NAME#>_client_secret" class="form-control" value="<#CLIENT_SECRET#>"></div>
+                    <div class="col-md-4"><label>Redirect URI</label><input type="text" name="oauth_<#NAME#>_redirect_uri" class="form-control" value="<#REDIRECT_URI#>"></div>
                 </div>
-                <button type="submit" class="btn btn-default">Создать секрет</button>
-            </form>
-            <table class="table table-condensed">
-                <thead><tr><th>Логин</th><th>Создан</th><th>Резервных кодов</th><th></th></tr></thead>
-                <tbody>
-                [#begin TOKENS#]
-                <tr><td><#LOGIN#></td><td><#CREATED#></td><td><#BACKUP_COUNT#></td>
-                    <td><a class="btn btn-xs btn-danger" href="?action=<#ACTION#>&mode=token_delete&login=<#LOGIN#>">Удалить</a></td></tr>
-                [#end TOKENS#]
-                [#if TOTAL_TOKENS=="0"#]
-                <tr><td colspan="4">Токены не созданы.</td></tr>
-                [#endif TOTAL_TOKENS#]
-                </tbody>
-            </table>
+                <div class="row">
+                    <div class="col-md-6"><label>Домен почты</label><input type="text" name="oauth_<#NAME#>_allowed_domain" class="form-control" value="<#ALLOWED_DOMAIN#>"></div>
+                    <div class="col-md-6"><label>Разрешённые адреса (по одному в строке)</label><textarea name="oauth_<#NAME#>_allowed_emails" class="form-control" rows="2"><#ALLOWED_EMAILS#></textarea></div>
+                </div>
+                [#if NAME=="apple"#]
+                <div class="row">
+                    <div class="col-md-4"><label>Apple Team ID</label><input type="text" name="apple_team_id" class="form-control" value="<#APPLE_TEAM_ID#>"></div>
+                    <div class="col-md-4"><label>Apple Key ID</label><input type="text" name="apple_key_id" class="form-control" value="<#APPLE_KEY_ID#>"></div>
+                    <div class="col-md-4"><label>Apple Redirect URI</label><input type="text" name="apple_redirect_uri" class="form-control" value="<#APPLE_REDIRECT_URI#>"></div>
+                </div>
+                <div class="form-group"><label>Приватный ключ .p8 (содержимое файла)</label><textarea name="apple_private_key" class="form-control" rows="3"><#APPLE_PRIVATE_KEY#></textarea></div>
+                [#endif NAME#]
+            </div>
+        </div>
+        [#end PROVIDERS#]
+        <button type="submit" class="btn btn-primary">Сохранить провайдеров</button>
+    </form>
+    [#endif SHOW_PROVIDERS#]
+
+    [#if SHOW_2FA#]
+    <div class="row">
+        <div class="col-md-6">
+            <div class="panel panel-default">
+                <div class="panel-heading">Способы доставки кодов</div>
+                <div class="panel-body">
+                    <form method="post" action="?action=<#ACTION#>&mode=twofa_save">
+                        <div class="form-group"><label>Telegram Bot Token</label><input type="text" name="telegram_bot_token" class="form-control" value="<#TELEGRAM_BOT_TOKEN#>"></div>
+                        <div class="form-group"><label>Email From</label><input type="text" name="email_from" class="form-control" value="<#EMAIL_FROM#>"></div>
+                        <div class="form-group"><label>Время жизни кода, секунд</label><input type="number" name="twofa_ttl" class="form-control" value="<#TWOFA_TTL#>"></div>
+                        <hr/>
+                        <div class="checkbox"><label><input type="checkbox" name="voice_enabled" value="1" [#if VOICE_ENABLED#]checked[#endif VOICE_ENABLED#]> Голосовой MFA через терминал</label></div>
+                        <div class="checkbox"><label><input type="checkbox" name="voice_private_only" value="1" [#if VOICE_PRIVATE_ONLY#]checked[#endif VOICE_PRIVATE_ONLY#]> Только для частных сетей</label></div>
+                        <div class="form-group"><label>Терминал для озвучивания</label><input type="text" name="voice_terminal" class="form-control" value="<#VOICE_TERMINAL#>"></div>
+                        <div class="row">
+                            <div class="col-md-4"><label>Начало окна, час</label><input type="number" name="voice_start_hour" class="form-control" value="<#VOICE_START_HOUR#>"></div>
+                            <div class="col-md-4"><label>Конец окна, час</label><input type="number" name="voice_end_hour" class="form-control" value="<#VOICE_END_HOUR#>"></div>
+                            <div class="col-md-4"><label>Лимит запросов в час</label><input type="number" name="voice_max_per_hour" class="form-control" value="<#VOICE_MAX_PER_HOUR#>"></div>
+                        </div>
+                        <button type="submit" class="btn btn-primary">Сохранить 2FA</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-6">
+            <div class="panel panel-default">
+                <div class="panel-heading">Пользователи и токены (<#TOTAL_TOKENS#>)</div>
+                <div class="panel-body">
+                    <form method="post" action="?action=<#ACTION#>&mode=token_new" class="form-inline">
+                        <input type="text" name="login" class="form-control" placeholder="Логин" required>
+                        <button type="submit" class="btn btn-default">Создать TOTP-секрет</button>
+                    </form>
+                    <table class="table table-condensed">
+                        <thead><tr><th>Логин</th><th>Метод</th><th>Chat ID</th><th></th></tr></thead>
+                        <tbody>
+                        [#begin TOKENS#]
+                        <tr>
+                            <td><#LOGIN#></td>
+                            <td><#METHOD#></td>
+                            <td><#CHAT#></td>
+                            <td>
+                                <form method="post" action="?action=<#ACTION#>&mode=twofa_set" class="form-inline">
+                                    <input type="hidden" name="login" value="<#LOGIN#>">
+                                    <select name="method" class="form-control input-sm">
+                                        <option value="" [#if METHOD==""#]selected[#endif METHOD#]>нет</option>
+                                        <option value="totp" [#if METHOD=="totp"#]selected[#endif METHOD#]>TOTP</option>
+                                        <option value="telegram" [#if METHOD=="telegram"#]selected[#endif METHOD#]>Telegram</option>
+                                        <option value="email" [#if METHOD=="email"#]selected[#endif METHOD#]>Email</option>
+                                        <option value="voice" [#if METHOD=="voice"#]selected[#endif METHOD#]>Голос</option>
+                                    </select>
+                                    <input type="text" name="chat" class="form-control input-sm" placeholder="chat ID" value="<#CHAT#>">
+                                    <button type="submit" class="btn btn-xs btn-default">OK</button>
+                                </form>
+                                <form method="post" action="?action=<#ACTION#>&mode=twofa_test">
+                                    <input type="hidden" name="login" value="<#LOGIN#>">
+                                    <button type="submit" class="btn btn-xs btn-info">Тест кода</button>
+                                </form>
+                                <a class="btn btn-xs btn-danger" href="?action=<#ACTION#>&mode=token_delete&login=<#LOGIN#>">Удалить</a>
+                            </td>
+                        </tr>
+                        [#end TOKENS#]
+                        </tbody>
+                    </table>
+                    [#if NEW_SECRET#]
+                    <div class="alert alert-warning">
+                        <h4>Секрет для <#NEW_LOGIN#></h4>
+                        <p><code><#NEW_SECRET#></code></p><p><code><#NEW_URI#></code></p><pre><#NEW_BACKUP#></pre>
+                    </div>
+                    [#endif NEW_SECRET#]
+                </div>
+            </div>
         </div>
     </div>
+    [#endif SHOW_2FA#]
 
+    [#if SHOW_MANUAL#]
     <div class="panel panel-default">
+        <div class="panel-heading">
+            <a class="btn btn-xs btn-default" href="?action=<#ACTION#>&tab=manual&manual_lang=ru">RU</a>
+            <a class="btn btn-xs btn-default" href="?action=<#ACTION#>&tab=manual&manual_lang=en">EN</a>
+            <a class="btn btn-xs btn-default" href="?action=<#ACTION#>&tab=manual&manual_lang=uk">UK</a>
+        </div>
+        <div class="panel-body"><#MANUAL_HTML#></div>
+    </div>
+    [#endif SHOW_MANUAL#]
+
+    </div>
+
+    <div class="panel panel-default" style="margin-top: 15px;">
         <div class="panel-heading">Последние события (<#TOTAL_EVENTS#>)</div>
         <table class="table table-condensed table-striped">
             <thead><tr><th>Время</th><th>Событие</th><th>IP</th><th>Логин</th></tr></thead>
@@ -140,9 +180,7 @@
             [#begin EVENTS#]
             <tr><td><#TIME#></td><td><#EVENT#></td><td><#IP#></td><td><#LOGIN#></td></tr>
             [#end EVENTS#]
-            [#if TOTAL_EVENTS=="0"#]
-            <tr><td colspan="4">Событий пока нет.</td></tr>
-            [#endif TOTAL_EVENTS#]
+            [#if TOTAL_EVENTS=="0"#]<tr><td colspan="4">Событий пока нет.</td></tr>[#endif TOTAL_EVENTS#]
             </tbody>
         </table>
     </div>
