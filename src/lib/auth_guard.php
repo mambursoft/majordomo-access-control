@@ -18,6 +18,13 @@ function auth_guard_default_config()
         'allowlist' => array(),
         'trusted_proxies' => array(),
         'log_file' => 'auth.log',
+        'totp_enabled' => 0,
+        'google_enabled' => 0,
+        'google_client_id' => '',
+        'google_client_secret' => '',
+        'google_redirect_uri' => '',
+        'google_allowed_domain' => '',
+        'google_allowed_emails' => array(),
     );
 }
 
@@ -46,9 +53,11 @@ function auth_guard_save_config($config)
         $clean[$key] = isset($config[$key]) ? $config[$key] : $default;
     }
     $clean['enabled'] = empty($clean['enabled']) ? 0 : 1;
+    $clean['totp_enabled'] = empty($clean['totp_enabled']) ? 0 : 1;
+    $clean['google_enabled'] = empty($clean['google_enabled']) ? 0 : 1;
     $clean['max_failures'] = max(1, (int)$clean['max_failures']);
     $clean['lockout_seconds'] = max(1, (int)$clean['lockout_seconds']);
-    foreach (array('allowlist', 'trusted_proxies') as $list) {
+    foreach (array('allowlist', 'trusted_proxies', 'google_allowed_emails') as $list) {
         $clean[$list] = is_array($clean[$list]) ? array_values(array_unique($clean[$list])) : array();
     }
     auth_guard_ensure_dir();

@@ -34,6 +34,33 @@
                             <label>Доверенные прокси для X-Forwarded-For</label>
                             <textarea name="trusted_proxies" class="form-control" rows="3"><#TRUSTED_PROXIES#></textarea>
                         </div>
+                        <hr/>
+                        <div class="checkbox">
+                            <label><input type="checkbox" name="totp_enabled" value="1" [#if TOTP_ENABLED#]checked[#endif TOTP_ENABLED#]> Требовать TOTP-токен для пользователей с включённым секретом</label>
+                        </div>
+                        <div class="checkbox">
+                            <label><input type="checkbox" name="google_enabled" value="1" [#if GOOGLE_ENABLED#]checked[#endif GOOGLE_ENABLED#]> Разрешить вход через Google</label>
+                        </div>
+                        <div class="form-group">
+                            <label>Google Client ID</label>
+                            <input type="text" name="google_client_id" class="form-control" value="<#GOOGLE_CLIENT_ID#>">
+                        </div>
+                        <div class="form-group">
+                            <label>Google Client Secret</label>
+                            <input type="password" name="google_client_secret" class="form-control" value="<#GOOGLE_CLIENT_SECRET#>">
+                        </div>
+                        <div class="form-group">
+                            <label>Redirect URI (по умолчанию /auth_oauth.php)</label>
+                            <input type="text" name="google_redirect_uri" class="form-control" value="<#GOOGLE_REDIRECT_URI#>">
+                        </div>
+                        <div class="form-group">
+                            <label>Разрешённый домен почты</label>
+                            <input type="text" name="google_allowed_domain" class="form-control" value="<#GOOGLE_ALLOWED_DOMAIN#>">
+                        </div>
+                        <div class="form-group">
+                            <label>Разрешённые адреса почты (по одному в строке)</label>
+                            <textarea name="google_allowed_emails" class="form-control" rows="3"><#GOOGLE_ALLOWED_EMAILS#></textarea>
+                        </div>
                         <button type="submit" class="btn btn-primary">Сохранить</button>
                     </form>
                     <p class="help-block">Журнал: <code><#LOG_PATH#></code></p>
@@ -61,6 +88,41 @@
                     </tbody>
                 </table>
             </div>
+        </div>
+    </div>
+
+    [#if NEW_SECRET#]
+    <div class="alert alert-warning">
+        <h4>Секрет создан для пользователя <#NEW_LOGIN#></h4>
+        <p>Секрет: <code><#NEW_SECRET#></code></p>
+        <p>Ссылка для приложения: <code><#NEW_URI#></code></p>
+        <pre><#NEW_BACKUP#></pre>
+        <p>Сохраните резервные коды: они показываются только один раз.</p>
+    </div>
+    [#endif NEW_SECRET#]
+
+    <div class="panel panel-default">
+        <div class="panel-heading">TOTP-токены (<#TOTAL_TOKENS#>)</div>
+        <div class="panel-body">
+            <form method="post" action="?action=<#ACTION#>&mode=token_new" class="form-inline">
+                <div class="form-group">
+                    <label>Логин пользователя</label>
+                    <input type="text" name="login" class="form-control" required>
+                </div>
+                <button type="submit" class="btn btn-default">Создать секрет</button>
+            </form>
+            <table class="table table-condensed">
+                <thead><tr><th>Логин</th><th>Создан</th><th>Резервных кодов</th><th></th></tr></thead>
+                <tbody>
+                [#begin TOKENS#]
+                <tr><td><#LOGIN#></td><td><#CREATED#></td><td><#BACKUP_COUNT#></td>
+                    <td><a class="btn btn-xs btn-danger" href="?action=<#ACTION#>&mode=token_delete&login=<#LOGIN#>">Удалить</a></td></tr>
+                [#end TOKENS#]
+                [#if TOTAL_TOKENS=="0"#]
+                <tr><td colspan="4">Токены не созданы.</td></tr>
+                [#endif TOTAL_TOKENS#]
+                </tbody>
+            </table>
         </div>
     </div>
 

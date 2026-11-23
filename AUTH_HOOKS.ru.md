@@ -61,3 +61,54 @@ session_regenerate_id(true);
 
 Скопируйте конфиги из `fail2ban/` и поправьте `logpath` под реальный путь
 установки. Фильтр реагирует на строки `FAIL`, `LOCK`, `BLOCKED`, `DENY`.
+
+## 6. TOTP-токены (второй фактор)
+
+Пароль остаётся основным способом входа — токен добавляется вторым фактором.
+
+Скопируйте `src/lib/auth_tokens.php` в `lib/auth_tokens.php`, подключите его
+в `control_access.class.php` и после успешной проверки пароля, до записи
+`AUTHORIZED`, добавьте:
+
+```php
+include_once(ROOT . 'lib/auth_tokens.php');
+$otpCode = isset($_POST['otp']) ? trim($_POST['otp']) : '';
+if (auth_tokens_is_required($login, $otpCode)) {
+    $out['ERRMESS'] = 'Неверный или отсутствующий код подтверждения';
+} else {
+    $session->data['AUTHORIZED'] = 1;
+}
+```
+
+В шаблон входа `templates/control_access/control_access.html` добавьте поле:
+
+```html
+<label>Код из приложения-аутентификатора</label>
+<input type="text" name="otp" class="form-control" autocomplete="one-time-code">
+```
+
+Секреты и резервные коды создаются в интерфейсе `?action=access_control`.
+Формат URI совместим с Google Authenticator, Authy и FreeOTP.
+
+## 7. Вход через Google (опционально)
+
+Отключён по умолчанию, чтобы не требовать интернет в DMZ.
+
+1. Скопируйте `src/lib/auth_oauth.php` в `lib/auth_oauth.php`, а
+   `src/auth_oauth.php` — в корень сайта.
+2. В настройках модуля укажите Client ID, Client Secret и Redirect URI
+   (`https://example.com/auth_oauth.php`), домен или список адресов почты.
+3. В `Google Cloud Console` создайте OAuth-клиент и добавьте тот же Redirect URI.
+4. Кнопку на форме входа можно вывести так:
+
+```php
+include_once(ROOT . 'lib/auth_oauth.php');
+$oauthUrl = auth_oauth_authorization_url();
+if ($oauthUrl) {
+    echo '<a class="btn btn-default" href="' . htmlspecialchars($oauthUrl, ENT_QUOTES, 'UTF-8') . '">Войти через Google</a>';
+}
+```
+
+Пользователь находится по `EMAIL` или `LOGIN` в `admin_users`; новые записи
+автоматически не создаются. Callback проверяет `state`, `email_verified`,
+разрешённый домен/адрес и затем открывает обычную сессию панели.
