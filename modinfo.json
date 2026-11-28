@@ -1,0 +1,9 @@
+{
+  "name": "access_control",
+  "version": "1.0.0",
+  "title": "access-control",
+  "description": "MajorDoMo module: access_control",
+  "author": "mambursoft",
+  "license": "MIT",
+  "min_php": "7.3"
+}
